@@ -3,14 +3,17 @@ import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { domToPng } from 'modern-screenshot'
 import { MomentCard } from './MomentCard'
-import { avatars, fileStamp, pickLikes, posters, texts } from './data'
+import { avatars, DEFAULT_NICKNAME, fileStamp, pickLikes, posters, texts } from './data'
 
 const STAGE_WIDTH = 390
 
 export function App() {
   const [textIndex, setTextIndex] = useState(0)
   const [posterIndex, setPosterIndex] = useState(0)
-  const [likes, setLikes] = useState(() => pickLikes(avatars))
+  const [nickname, setNickname] = useState(DEFAULT_NICKNAME)
+  const [avatarUrl, setAvatarUrl] = useState(avatars[0] ?? '')
+  const [customAvatar, setCustomAvatar] = useState<string | null>(null)
+  const [likes, setLikes] = useState(() => pickLikes(avatars.slice(1)))
   const [now, setNow] = useState(() => new Date())
   const [exporting, setExporting] = useState(false)
   const [error, setError] = useState('')
@@ -18,6 +21,8 @@ export function App() {
 
   const text = texts[textIndex] ?? ''
   const poster = posters[posterIndex]
+  const publisherAvatar = customAvatar ?? avatarUrl
+  const shownName = nickname.trim() || DEFAULT_NICKNAME
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 15000)
@@ -29,8 +34,26 @@ export function App() {
     selected?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
   }, [posterIndex])
 
+  function likePool() {
+    return avatars.filter((url) => url !== publisherAvatar)
+  }
+
   function shuffleLikes() {
-    setLikes(pickLikes(avatars))
+    setLikes(pickLikes(likePool()))
+  }
+
+  function chooseAvatar(url: string) {
+    if (customAvatar) URL.revokeObjectURL(customAvatar)
+    setCustomAvatar(null)
+    setAvatarUrl(url)
+    setLikes(pickLikes(avatars.filter((item) => item !== url)))
+  }
+
+  function uploadAvatar(file: File | undefined) {
+    if (!file) return
+    if (customAvatar) URL.revokeObjectURL(customAvatar)
+    const url = URL.createObjectURL(file)
+    setCustomAvatar(url)
   }
 
   function stepText(delta: number) {
@@ -53,7 +76,14 @@ export function App() {
     try {
       flushSync(() => {
         root.render(
-          <MomentCard text={text} posterUrl={poster.url} time={stamp} likes={likes} />,
+          <MomentCard
+            text={text}
+            posterUrl={poster.url}
+            nickname={shownName}
+            avatarUrl={publisherAvatar}
+            time={stamp}
+            likes={likes}
+          />,
         )
       })
       const node = host.querySelector('.moment')
@@ -74,14 +104,34 @@ export function App() {
   }
 
   const card = poster ? (
-    <MomentCard text={text} posterUrl={poster.url} time={now} likes={likes} />
+    <MomentCard
+      text={text}
+      posterUrl={poster.url}
+      nickname={shownName}
+      avatarUrl={publisherAvatar}
+      time={now}
+      likes={likes}
+    />
   ) : (
     <p className="empty">把海报放进 images 文件夹后重新构建。</p>
+  )
+
+  const identity = (
+    <IdentityEditor
+      nickname={nickname}
+      onNickname={setNickname}
+      avatars={avatars}
+      selected={publisherAvatar}
+      custom={Boolean(customAvatar)}
+      onChoose={chooseAvatar}
+      onUpload={uploadAvatar}
+    />
   )
 
   return (
     <div className="app">
       <section className="top" aria-label="选择素材">
+        {identity}
         <div className="film" ref={filmRef} role="listbox" aria-label="海报">
           {posters.map((item, index) => (
             <button
@@ -113,6 +163,8 @@ export function App() {
 
       <aside className="panel">
         <div className="panel-body">
+          <h2>发布者</h2>
+          {identity}
           <h2>文案</h2>
           <ul className="copy-list">
             {texts.map((item, index) => (
@@ -156,6 +208,65 @@ export function App() {
 
       <div className="phone-dock">
         <Dock exporting={exporting} error={error} onShuffle={shuffleLikes} onExport={exportImage} />
+      </div>
+    </div>
+  )
+}
+
+function IdentityEditor({
+  nickname,
+  onNickname,
+  avatars: pool,
+  selected,
+  custom,
+  onChoose,
+  onUpload,
+}: {
+  nickname: string
+  onNickname: (value: string) => void
+  avatars: string[]
+  selected: string
+  custom: boolean
+  onChoose: (url: string) => void
+  onUpload: (file: File | undefined) => void
+}) {
+  return (
+    <div className="identity">
+      <label className="nick">
+        昵称
+        <input
+          value={nickname}
+          maxLength={20}
+          placeholder={DEFAULT_NICKNAME}
+          onChange={(event) => onNickname(event.target.value)}
+        />
+      </label>
+      <div className="avatar-film" role="listbox" aria-label="头像">
+        {pool.map((url, index) => (
+          <button
+            key={url}
+            type="button"
+            className="avatar-pick"
+            role="option"
+            aria-selected={!custom && selected === url}
+            aria-pressed={!custom && selected === url}
+            aria-label={`头像 ${index + 1}`}
+            onClick={() => onChoose(url)}
+          >
+            <img src={url} alt="" />
+          </button>
+        ))}
+        <label className={custom ? 'upload is-on' : 'upload'}>
+          上传
+          <input
+            type="file"
+            accept="image/*"
+            onChange={(event) => {
+              onUpload(event.target.files?.[0])
+              event.currentTarget.value = ''
+            }}
+          />
+        </label>
       </div>
     </div>
   )

@@ -1,5 +1,4 @@
 import copies from '../text.json'
-import profileUrl from '../public/profile.jpg'
 
 const posterMap = import.meta.glob('../images/*.{jpg,jpeg,png,webp}', {
   eager: true,
@@ -13,9 +12,9 @@ const avatarMap = import.meta.glob('../public/avatars/*.{jpg,jpeg,png,webp}', {
   import: 'default',
 }) as Record<string, string>
 
-export const profile = profileUrl
-
 export const texts: string[] = copies
+
+export const DEFAULT_NICKNAME = '同学'
 
 export const posters = Object.entries(posterMap)
   .sort(([a], [b]) => a.localeCompare(b))

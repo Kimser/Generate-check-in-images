@@ -1,18 +1,19 @@
 import { forwardRef } from 'react'
-import { formatMomentTime, profile } from './data'
+import { formatMomentTime } from './data'
 
 export const SOURCE = '51Talk无忧英语'
-export const NICKNAME = '臭曼曼'
 
 type MomentCardProps = {
   text: string
   posterUrl: string
+  nickname: string
+  avatarUrl: string
   time: Date
   likes: string[]
 }
 
 export const MomentCard = forwardRef<HTMLElement, MomentCardProps>(function MomentCard(
-  { text, posterUrl, time, likes },
+  { text, posterUrl, nickname, avatarUrl, time, likes },
   ref,
 ) {
   return (
@@ -33,9 +34,9 @@ export const MomentCard = forwardRef<HTMLElement, MomentCardProps>(function Mome
       </header>
 
       <div className="moment-post">
-        <img className="moment-avatar" src={profile} alt="" />
+        <img className="moment-avatar" src={avatarUrl} alt="" />
         <div className="moment-main">
-          <div className="moment-name">{NICKNAME}</div>
+          <div className="moment-name">{nickname}</div>
           <p className="moment-text">{text}</p>
           <img className="moment-poster" src={posterUrl} alt="" />
           <div className="moment-source">{SOURCE}</div>
