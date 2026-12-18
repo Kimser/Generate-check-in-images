@@ -217,7 +217,8 @@ button:focus-visible {
   width: 390px;
 }
 
-.panel {
+.panel,
+.library {
   display: none;
 }
 
@@ -432,10 +433,10 @@ button:focus-visible {
 @media (min-width: 800px) {
   .app {
     display: grid;
-    grid-template-columns: 360px minmax(0, 1fr);
+    grid-template-columns: minmax(260px, 1fr) 390px minmax(260px, 1fr);
     height: 100dvh;
     min-height: 0;
-    background: #e4e4e8;
+    background: #f3f3f5;
   }
 
   .top,
@@ -443,12 +444,28 @@ button:focus-visible {
     display: none;
   }
 
-  .panel {
+  .panel,
+  .library {
     display: flex;
     flex-direction: column;
     min-height: 0;
     background: #fff;
-    border-right: 1px solid #e4e4e7;
+  }
+
+  .panel {
+    border-right: 1px solid #e6e6ea;
+  }
+
+  .library {
+    border-left: 1px solid #e6e6ea;
+    padding: 20px 20px 24px;
+    overflow: auto;
+  }
+
+  .library h2 {
+    margin: 0 0 12px;
+    font-size: 15px;
+    font-weight: 600;
   }
 
   .panel-body {
@@ -527,19 +544,16 @@ button:focus-visible {
     font-size: 14px;
   }
 
-  .poster-grid {
+  .library .poster-grid {
     display: grid;
+    max-height: none;
     grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    max-height: 212px;
-    overflow: auto;
-    flex: none;
+    gap: 10px;
   }
 
-  .grid-thumb {
-    width: 100%;
-    height: 96px;
-    aspect-ratio: auto;
+  .library .grid-thumb {
+    height: auto;
+    aspect-ratio: 3 / 4;
   }
 
   .panel .dock {
@@ -548,8 +562,10 @@ button:focus-visible {
   }
 
   .stage {
+    min-height: 0;
     overflow: auto;
-    padding: 28px 16px 40px;
+    padding: 16px 0 24px;
+    background: #f3f3f5;
   }
 }
 

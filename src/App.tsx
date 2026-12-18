@@ -181,23 +181,6 @@ export function App() {
               </li>
             ))}
           </ul>
-          <h2>海报</h2>
-          <div className="poster-grid" role="listbox" aria-label="海报">
-            {posters.map((item, index) => (
-              <button
-                key={item.id}
-                type="button"
-                className="grid-thumb"
-                role="option"
-                aria-selected={index === posterIndex}
-                aria-pressed={index === posterIndex}
-                aria-label={`海报 ${index + 1}`}
-                onClick={() => setPosterIndex(index)}
-              >
-                <img src={item.url} alt="" />
-              </button>
-            ))}
-          </div>
         </div>
         <Dock exporting={exporting} error={error} onShuffle={shuffleLikes} onExport={exportImage} />
       </aside>
@@ -205,6 +188,26 @@ export function App() {
       <main className="stage">
         <ScaledPreview>{card}</ScaledPreview>
       </main>
+
+      <aside className="library">
+        <h2>海报</h2>
+        <div className="poster-grid" role="listbox" aria-label="海报">
+          {posters.map((item, index) => (
+            <button
+              key={item.id}
+              type="button"
+              className="grid-thumb"
+              role="option"
+              aria-selected={index === posterIndex}
+              aria-pressed={index === posterIndex}
+              aria-label={`海报 ${index + 1}`}
+              onClick={() => setPosterIndex(index)}
+            >
+              <img src={item.url} alt="" />
+            </button>
+          ))}
+        </div>
+      </aside>
 
       <div className="phone-dock">
         <Dock exporting={exporting} error={error} onShuffle={shuffleLikes} onExport={exportImage} />
@@ -299,7 +302,7 @@ function Dock({
 function ScaledPreview({ children }: { children: ReactNode }) {
   const slotRef = useRef<HTMLDivElement>(null)
   const scalerRef = useRef<HTMLDivElement>(null)
-  const [box, setBox] = useState({ scale: 1, height: 0, wide: true })
+  const [box, setBox] = useState({ scale: 1, width: 0, height: 0, fill: false })
 
   useLayoutEffect(() => {
     const slot = slotRef.current
@@ -309,33 +312,48 @@ function ScaledPreview({ children }: { children: ReactNode }) {
     const measure = () => {
       const card = scaler.firstElementChild
       const natural = card instanceof HTMLElement ? card.offsetHeight : 0
-      const wide = slot.clientWidth >= STAGE_WIDTH
-      const scale = wide ? 1 : slot.clientWidth / STAGE_WIDTH
+      const pad = window.matchMedia('(min-width: 800px)').matches
+      const scale = pad ? 1 : Math.min(1, slot.clientWidth / STAGE_WIDTH)
+      const fill = false
+      const width = STAGE_WIDTH * scale
       const height = natural * scale
       setBox((prev) =>
-        prev.scale === scale && prev.height === height && prev.wide === wide
+        prev.scale === scale && prev.width === width && prev.height === height && prev.fill === fill
           ? prev
-          : { scale, height, wide },
+          : { scale, width, height, fill },
       )
     }
 
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(slot)
+    if (slot.parentElement) observer.observe(slot.parentElement)
     const card = scaler.firstElementChild
     if (card) observer.observe(card)
-    return () => observer.disconnect()
+    const media = window.matchMedia('(min-width: 800px)')
+    media.addEventListener('change', measure)
+    return () => {
+      observer.disconnect()
+      media.removeEventListener('change', measure)
+    }
   }, [children])
 
   return (
-    <div className="slot" ref={slotRef} style={{ height: box.height || undefined }}>
+    <div
+      className="slot"
+      ref={slotRef}
+      style={
+        box.fill
+          ? { width: box.width || undefined, height: box.height || undefined, flex: 'none' }
+          : { height: box.height || undefined }
+      }
+    >
       <div
         className="scaler"
         ref={scalerRef}
         style={{
-          transform: box.wide ? undefined : `scale(${box.scale})`,
+          transform: box.scale === 1 ? undefined : `scale(${box.scale})`,
           transformOrigin: 'top left',
-          margin: box.wide ? '0 auto' : undefined,
         }}
       >
         {children}
