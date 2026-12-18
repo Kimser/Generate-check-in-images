@@ -1,0 +1,256 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { flushSync } from 'react-dom'
+import { domToPng } from 'modern-screenshot'
+import { MomentCard } from './MomentCard'
+import { avatars, fileStamp, pickLikes, posters, texts } from './data'
+
+const STAGE_WIDTH = 390
+
+export function App() {
+  const [textIndex, setTextIndex] = useState(0)
+  const [posterIndex, setPosterIndex] = useState(0)
+  const [likes, setLikes] = useState(() => pickLikes(avatars))
+  const [now, setNow] = useState(() => new Date())
+  const [exporting, setExporting] = useState(false)
+  const [error, setError] = useState('')
+  const filmRef = useRef<HTMLDivElement>(null)
+
+  const text = texts[textIndex] ?? ''
+  const poster = posters[posterIndex]
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 15000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  useEffect(() => {
+    const selected = filmRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    selected?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
+  }, [posterIndex])
+
+  function shuffleLikes() {
+    setLikes(pickLikes(avatars))
+  }
+
+  function stepText(delta: number) {
+    if (texts.length === 0) return
+    setTextIndex((current) => (current + delta + texts.length) % texts.length)
+  }
+
+  async function exportImage() {
+    if (!poster || exporting) return
+    setError('')
+    setExporting(true)
+    const stamp = new Date()
+    flushSync(() => setNow(stamp))
+
+    const host = document.createElement('div')
+    host.style.cssText = 'position:fixed;left:-2000px;top:0;width:390px;'
+    document.body.appendChild(host)
+    const root = createRoot(host)
+
+    try {
+      flushSync(() => {
+        root.render(
+          <MomentCard text={text} posterUrl={poster.url} time={stamp} likes={likes} />,
+        )
+      })
+      const node = host.querySelector('.moment')
+      if (!(node instanceof HTMLElement)) throw new Error('缺少详情卡片')
+      await waitForImages(node)
+      const dataUrl = await domToPng(node, {
+        scale: 3,
+        backgroundColor: '#ffffff',
+      })
+      download(dataUrl, `moment-${fileStamp(stamp)}.png`)
+    } catch {
+      setError('导出失败，请再试一次')
+    } finally {
+      root.unmount()
+      host.remove()
+      setExporting(false)
+    }
+  }
+
+  const card = poster ? (
+    <MomentCard text={text} posterUrl={poster.url} time={now} likes={likes} />
+  ) : (
+    <p className="empty">把海报放进 images 文件夹后重新构建。</p>
+  )
+
+  return (
+    <div className="app">
+      <section className="top" aria-label="选择素材">
+        <div className="film" ref={filmRef} role="listbox" aria-label="海报">
+          {posters.map((item, index) => (
+            <button
+              key={item.id}
+              type="button"
+              className="thumb"
+              role="option"
+              aria-selected={index === posterIndex}
+              aria-pressed={index === posterIndex}
+              aria-label={`海报 ${index + 1}`}
+              onClick={() => setPosterIndex(index)}
+            >
+              <img src={item.url} alt="" />
+            </button>
+          ))}
+        </div>
+        <div className="stepper">
+          <button type="button" onClick={() => stepText(-1)} disabled={texts.length < 2}>
+            上一条
+          </button>
+          <span>
+            文案 {texts.length === 0 ? 0 : textIndex + 1}/{texts.length}
+          </span>
+          <button type="button" onClick={() => stepText(1)} disabled={texts.length < 2}>
+            下一条
+          </button>
+        </div>
+      </section>
+
+      <aside className="panel">
+        <div className="panel-body">
+          <h2>文案</h2>
+          <ul className="copy-list">
+            {texts.map((item, index) => (
+              <li key={item}>
+                <button
+                  type="button"
+                  className="copy"
+                  aria-pressed={index === textIndex}
+                  onClick={() => setTextIndex(index)}
+                >
+                  <span className="copy-index">{index + 1}</span>
+                  <span className="copy-body">{item}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <h2>海报</h2>
+          <div className="poster-grid" role="listbox" aria-label="海报">
+            {posters.map((item, index) => (
+              <button
+                key={item.id}
+                type="button"
+                className="grid-thumb"
+                role="option"
+                aria-selected={index === posterIndex}
+                aria-pressed={index === posterIndex}
+                aria-label={`海报 ${index + 1}`}
+                onClick={() => setPosterIndex(index)}
+              >
+                <img src={item.url} alt="" />
+              </button>
+            ))}
+          </div>
+        </div>
+        <Dock exporting={exporting} error={error} onShuffle={shuffleLikes} onExport={exportImage} />
+      </aside>
+
+      <main className="stage">
+        <ScaledPreview>{card}</ScaledPreview>
+      </main>
+
+      <div className="phone-dock">
+        <Dock exporting={exporting} error={error} onShuffle={shuffleLikes} onExport={exportImage} />
+      </div>
+    </div>
+  )
+}
+
+function Dock({
+  exporting,
+  error,
+  onShuffle,
+  onExport,
+}: {
+  exporting: boolean
+  error: string
+  onShuffle: () => void
+  onExport: () => void
+}) {
+  return (
+    <div className="dock">
+      <button type="button" className="ghost" onClick={onShuffle} disabled={avatars.length === 0}>
+        换一批点赞
+      </button>
+      <button type="button" className="primary" onClick={onExport} disabled={exporting || !posters.length}>
+        {exporting ? '导出中…' : '导出图片'}
+      </button>
+      {error ? <p className="export-error">{error}</p> : null}
+    </div>
+  )
+}
+
+function ScaledPreview({ children }: { children: ReactNode }) {
+  const slotRef = useRef<HTMLDivElement>(null)
+  const scalerRef = useRef<HTMLDivElement>(null)
+  const [box, setBox] = useState({ scale: 1, height: 0, wide: true })
+
+  useLayoutEffect(() => {
+    const slot = slotRef.current
+    const scaler = scalerRef.current
+    if (!slot || !scaler) return
+
+    const measure = () => {
+      const card = scaler.firstElementChild
+      const natural = card instanceof HTMLElement ? card.offsetHeight : 0
+      const wide = slot.clientWidth >= STAGE_WIDTH
+      const scale = wide ? 1 : slot.clientWidth / STAGE_WIDTH
+      const height = natural * scale
+      setBox((prev) =>
+        prev.scale === scale && prev.height === height && prev.wide === wide
+          ? prev
+          : { scale, height, wide },
+      )
+    }
+
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(slot)
+    const card = scaler.firstElementChild
+    if (card) observer.observe(card)
+    return () => observer.disconnect()
+  }, [children])
+
+  return (
+    <div className="slot" ref={slotRef} style={{ height: box.height || undefined }}>
+      <div
+        className="scaler"
+        ref={scalerRef}
+        style={{
+          transform: box.wide ? undefined : `scale(${box.scale})`,
+          transformOrigin: 'top left',
+          margin: box.wide ? '0 auto' : undefined,
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  )
+}
+
+async function waitForImages(root: ParentNode) {
+  const images = [...root.querySelectorAll('img')]
+  await Promise.all(
+    images.map(async (img) => {
+      if (!img.complete) {
+        await new Promise<void>((resolve, reject) => {
+          img.onload = () => resolve()
+          img.onerror = () => reject(new Error('图片加载失败'))
+        })
+      }
+      if (img.decode) await img.decode().catch(() => undefined)
+    }),
+  )
+}
+
+function download(url: string, filename: string) {
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+}
