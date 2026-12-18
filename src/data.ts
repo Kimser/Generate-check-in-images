@@ -14,7 +14,7 @@ const avatarMap = import.meta.glob('../public/avatars/*.{jpg,jpeg,png,webp}', {
 
 export const texts: string[] = copies
 
-export const DEFAULT_NICKNAME = '同学'
+export const DEFAULT_NICKNAME = 'Smile'
 
 export const posters = Object.entries(posterMap)
   .sort(([a], [b]) => a.localeCompare(b))
