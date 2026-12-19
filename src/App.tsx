@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
-import { domToPng } from 'modern-screenshot'
+import { domToBlob } from 'modern-screenshot'
 import { MomentCard } from './MomentCard'
 import { avatars, DEFAULT_NICKNAME, fileStamp, pickLikes, posters, texts } from './data'
 
@@ -17,6 +17,7 @@ export function App() {
   const [now, setNow] = useState(() => new Date())
   const [exporting, setExporting] = useState(false)
   const [error, setError] = useState('')
+  const [saveUrl, setSaveUrl] = useState<string | null>(null)
   const filmRef = useRef<HTMLDivElement>(null)
 
   const text = texts[textIndex] ?? ''
@@ -69,7 +70,9 @@ export function App() {
     flushSync(() => setNow(stamp))
 
     const host = document.createElement('div')
-    host.style.cssText = 'position:fixed;left:-2000px;top:0;width:390px;'
+    host.setAttribute('aria-hidden', 'true')
+    host.style.cssText =
+      'position:fixed;left:0;top:0;width:390px;transform:translate3d(-100%,0,0);pointer-events:none;'
     document.body.appendChild(host)
     const root = createRoot(host)
 
@@ -89,11 +92,16 @@ export function App() {
       const node = host.querySelector('.moment')
       if (!(node instanceof HTMLElement)) throw new Error('缺少详情卡片')
       await waitForImages(node)
-      const dataUrl = await domToPng(node, {
+      const blob = await domToBlob(node, {
         scale: 3,
         backgroundColor: '#ffffff',
       })
-      download(dataUrl, `moment-${fileStamp(stamp)}.png`)
+      await savePng(blob, `moment-${fileStamp(stamp)}.png`, (url) => {
+        setSaveUrl((current) => {
+          if (current) URL.revokeObjectURL(current)
+          return url
+        })
+      })
     } catch {
       setError('导出失败，请再试一次')
     } finally {
@@ -101,6 +109,13 @@ export function App() {
       host.remove()
       setExporting(false)
     }
+  }
+
+  function closeSaveSheet() {
+    setSaveUrl((current) => {
+      if (current) URL.revokeObjectURL(current)
+      return null
+    })
   }
 
   const card = poster ? (
@@ -212,6 +227,7 @@ export function App() {
       <div className="phone-dock">
         <Dock exporting={exporting} error={error} onShuffle={shuffleLikes} onExport={exportImage} />
       </div>
+      {saveUrl ? <SaveSheet url={saveUrl} onClose={closeSaveSheet} /> : null}
     </div>
   )
 }
@@ -377,9 +393,44 @@ async function waitForImages(root: ParentNode) {
   )
 }
 
-function download(url: string, filename: string) {
+function SaveSheet({ url, onClose }: { url: string; onClose: () => void }) {
+  return (
+    <div className="save-sheet" role="dialog" aria-modal="true" aria-label="保存图片">
+      <p>长按图片，保存到相册</p>
+      <img src={url} alt="打卡图片" />
+      <button type="button" className="primary" onClick={onClose}>
+        完成
+      </button>
+    </div>
+  )
+}
+
+function needsInPageSave() {
+  const ua = navigator.userAgent
+  const ipadOs = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1
+  return ipadOs || /iPhone|iPad|iPod|MicroMessenger/i.test(ua)
+}
+
+async function savePng(blob: Blob, filename: string, openSheet: (url: string) => void) {
+  const file = new File([blob], filename, { type: 'image/png' })
+  if (needsInPageSave()) {
+    if (navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: '朋友圈打卡' })
+        return
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return
+      }
+    }
+    openSheet(URL.createObjectURL(blob))
+    return
+  }
+  const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
   link.download = filename
+  document.body.appendChild(link)
   link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500)
 }

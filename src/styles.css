@@ -231,6 +231,36 @@ button:focus-visible {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+.save-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  background: rgba(0, 0, 0, 0.72);
+}
+
+.save-sheet p {
+  margin: 0;
+  color: #fff;
+  text-align: center;
+  font-size: 15px;
+}
+
+.save-sheet img {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: contain;
+  background: #fff;
+}
+
+.save-sheet .primary {
+  flex: none;
+}
+
 .dock {
   display: grid;
   grid-template-columns: 1fr 1.35fr;
