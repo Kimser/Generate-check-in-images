@@ -23,7 +23,12 @@ export const posters = Object.entries(posterMap)
     url,
   }))
 
-export const avatars = Object.values(avatarMap)
+export const avatars = Object.entries(avatarMap)
+  .sort(([a], [b]) => a.localeCompare(b))
+  .map(([path, url]) => ({
+    id: path.split('/').pop() ?? path,
+    url,
+  }))
 
 export function pickLikes(pool: string[], count = 5): string[] {
   const bag = [...pool]

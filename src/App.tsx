@@ -6,14 +6,20 @@ import { MomentCard } from './MomentCard'
 import { avatars, DEFAULT_NICKNAME, fileStamp, pickLikes, posters, texts } from './data'
 
 const STAGE_WIDTH = 390
+const PROFILE_KEY = 'checkin-profile'
+const avatarUrls = avatars.map((item) => item.url)
 
 export function App() {
-  const [textIndex, setTextIndex] = useState(0)
-  const [posterIndex, setPosterIndex] = useState(0)
-  const [nickname, setNickname] = useState(DEFAULT_NICKNAME)
-  const [avatarUrl, setAvatarUrl] = useState(avatars[0] ?? '')
-  const [customAvatar, setCustomAvatar] = useState<string | null>(null)
-  const [likes, setLikes] = useState(() => pickLikes(avatars.slice(1)))
+  const [textIndex, setTextIndex] = useState(() => randomIndex(texts.length))
+  const [posterIndex, setPosterIndex] = useState(() => randomIndex(posters.length))
+  const [nickname, setNickname] = useState(() => readProfile().nickname)
+  const [avatarUrl, setAvatarUrl] = useState(() => readProfile().avatarUrl)
+  const [customAvatar, setCustomAvatar] = useState<string | null>(() => readProfile().customAvatar)
+  const [likes, setLikes] = useState(() => {
+    const profile = readProfile()
+    const publisher = profile.customAvatar ?? profile.avatarUrl
+    return pickLikes(avatarUrls.filter((url) => url !== publisher))
+  })
   const [now, setNow] = useState(() => new Date())
   const [exporting, setExporting] = useState(false)
   const [error, setError] = useState('')
@@ -31,12 +37,20 @@ export function App() {
   }, [])
 
   useEffect(() => {
+    writeProfile({
+      nickname,
+      avatarId: avatars.find((item) => item.url === avatarUrl)?.id ?? '',
+      custom: customAvatar?.startsWith('data:') ? customAvatar : undefined,
+    })
+  }, [nickname, avatarUrl, customAvatar])
+
+  useEffect(() => {
     const selected = filmRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]')
     selected?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
   }, [posterIndex])
 
   function likePool() {
-    return avatars.filter((url) => url !== publisherAvatar)
+    return avatarUrls.filter((url) => url !== publisherAvatar)
   }
 
   function shuffleLikes() {
@@ -47,14 +61,17 @@ export function App() {
     if (customAvatar) URL.revokeObjectURL(customAvatar)
     setCustomAvatar(null)
     setAvatarUrl(url)
-    setLikes(pickLikes(avatars.filter((item) => item !== url)))
+    setLikes(pickLikes(avatarUrls.filter((item) => item !== url)))
   }
 
-  function uploadAvatar(file: File | undefined) {
+  async function uploadAvatar(file: File | undefined) {
     if (!file) return
-    if (customAvatar) URL.revokeObjectURL(customAvatar)
-    const url = URL.createObjectURL(file)
-    setCustomAvatar(url)
+    try {
+      const url = await fileToAvatar(file)
+      setCustomAvatar(url)
+    } catch {
+      setError('头像保存失败，请换一张图')
+    }
   }
 
   function stepText(delta: number) {
@@ -135,7 +152,7 @@ export function App() {
     <IdentityEditor
       nickname={nickname}
       onNickname={setNickname}
-      avatars={avatars}
+      avatars={avatarUrls}
       selected={publisherAvatar}
       custom={Boolean(customAvatar)}
       onChoose={chooseAvatar}
@@ -304,7 +321,7 @@ function Dock({
 }) {
   return (
     <div className="dock">
-      <button type="button" className="ghost" onClick={onShuffle} disabled={avatars.length === 0}>
+      <button type="button" className="ghost" onClick={onShuffle} disabled={avatarUrls.length === 0}>
         换一批点赞
       </button>
       <button type="button" className="primary" onClick={onExport} disabled={exporting || !posters.length}>
@@ -403,6 +420,58 @@ function SaveSheet({ url, onClose }: { url: string; onClose: () => void }) {
       </button>
     </div>
   )
+}
+
+function randomIndex(length: number) {
+  if (length <= 1) return 0
+  return Math.floor(Math.random() * length)
+}
+
+function readProfile() {
+  const fallback = {
+    nickname: DEFAULT_NICKNAME,
+    avatarUrl: avatars[0]?.url ?? '',
+    customAvatar: null as string | null,
+  }
+  try {
+    const raw = localStorage.getItem(PROFILE_KEY)
+    if (!raw) return fallback
+    const parsed = JSON.parse(raw) as { nickname?: unknown; avatarId?: unknown; custom?: unknown }
+    const nickname = typeof parsed.nickname === 'string' ? parsed.nickname : fallback.nickname
+    const customAvatar = typeof parsed.custom === 'string' && parsed.custom.startsWith('data:image/') ? parsed.custom : null
+    const match = avatars.find((item) => item.id === parsed.avatarId)
+    return {
+      nickname,
+      avatarUrl: match?.url ?? fallback.avatarUrl,
+      customAvatar,
+    }
+  } catch {
+    return fallback
+  }
+}
+
+function writeProfile(profile: { nickname: string; avatarId: string; custom?: string }) {
+  try {
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile))
+  } catch {
+    // 本地空间不够时继续使用当前页面上的选择
+  }
+}
+
+async function fileToAvatar(file: File) {
+  const bitmap = await createImageBitmap(file)
+  const size = 256
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('无法处理头像')
+  const scale = Math.max(size / bitmap.width, size / bitmap.height)
+  const width = bitmap.width * scale
+  const height = bitmap.height * scale
+  context.drawImage(bitmap, (size - width) / 2, (size - height) / 2, width, height)
+  bitmap.close()
+  return canvas.toDataURL('image/jpeg', 0.85)
 }
 
 function needsInPageSave() {
