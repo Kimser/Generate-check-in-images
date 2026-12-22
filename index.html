@@ -11,9 +11,116 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
     <title>智能打卡</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #fff;
+        color: #111;
+        font-family: "PingFang SC", "Hiragino Sans GB", "Heiti SC", sans-serif;
+      }
+
+      .boot {
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .boot-top {
+        padding-top: env(safe-area-inset-top);
+        border-bottom: 1px solid #ececec;
+      }
+
+      .boot-nick {
+        margin: 10px 16px 0;
+        height: 36px;
+        border: 1px solid #e0e0e4;
+        border-radius: 8px;
+        color: #666;
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        padding: 0 10px;
+      }
+
+      .boot-actions {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        padding: 4px 16px 8px;
+        color: #576b95;
+        font-size: 15px;
+      }
+
+      .boot-actions span:nth-child(2) {
+        color: #666;
+        font-size: 14px;
+      }
+
+      .boot-actions span:last-child {
+        text-align: right;
+      }
+
+      .boot-dock {
+        margin-top: auto;
+        display: grid;
+        grid-template-columns: 1fr 1.35fr;
+        gap: 10px;
+        padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+        border-top: 1px solid #ececec;
+      }
+
+      .boot-dock span {
+        height: 44px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+      }
+
+      .boot-dock .ghost {
+        border: 1px solid #d0d0d4;
+      }
+
+      .boot-dock .go {
+        background: #07c160;
+        color: #fff;
+      }
+
+      @media (min-width: 800px) {
+        .boot {
+          display: none;
+        }
+      }
+    </style>
+    <script>
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(function (registrations) {
+          registrations.forEach(function (registration) {
+            registration.unregister()
+          })
+        })
+      }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot">
+        <div class="boot-top">
+          <div class="boot-nick">昵称</div>
+          <div class="boot-actions">
+            <span>上一条</span>
+            <span>文案</span>
+            <span>下一条</span>
+          </div>
+        </div>
+        <div class="boot-dock">
+          <span class="ghost">换一批点赞</span>
+          <span class="go">导出图片</span>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
