@@ -34,11 +34,11 @@ export const MomentCard = forwardRef<HTMLElement, MomentCardProps>(function Mome
       </header>
 
       <div className="moment-post">
-        <img className="moment-avatar" src={avatarUrl} alt="" />
+        <img className="moment-avatar" src={avatarUrl} alt="" decoding="async" />
         <div className="moment-main">
           <div className="moment-name">{nickname}</div>
           <p className="moment-text">{text}</p>
-          <img className="moment-poster" src={posterUrl} alt="" />
+          <img className="moment-poster" src={posterUrl} alt="" width={750} height={1334} fetchPriority="high" />
           <div className="moment-source">{SOURCE}</div>
           <div className="moment-meta">
             <time dateTime={time.toISOString()}>{formatMomentTime(time)}</time>
@@ -64,7 +64,7 @@ export const MomentCard = forwardRef<HTMLElement, MomentCardProps>(function Mome
         </span>
         <div className="moment-like-row">
           {likes.map((url) => (
-            <img key={url} src={url} alt="" />
+            <img key={url} src={url} alt="" decoding="async" />
           ))}
         </div>
       </div>

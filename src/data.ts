@@ -1,34 +1,11 @@
 import copies from '../text.json'
+import { avatars, posters } from './media.gen'
 
-const posterMap = import.meta.glob('../images/*.{jpg,jpeg,png,webp}', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-}) as Record<string, string>
-
-const avatarMap = import.meta.glob('../public/avatars/*.{jpg,jpeg,png,webp}', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-}) as Record<string, string>
+export { avatars, posters }
 
 export const texts: string[] = copies
 
 export const DEFAULT_NICKNAME = 'Smile'
-
-export const posters = Object.entries(posterMap)
-  .sort(([a], [b]) => a.localeCompare(b))
-  .map(([path, url]) => ({
-    id: path.split('/').pop() ?? path,
-    url,
-  }))
-
-export const avatars = Object.entries(avatarMap)
-  .sort(([a], [b]) => a.localeCompare(b))
-  .map(([path, url]) => ({
-    id: path.split('/').pop() ?? path,
-    url,
-  }))
 
 export function pickLikes(pool: string[], count = 5): string[] {
   const bag = [...pool]

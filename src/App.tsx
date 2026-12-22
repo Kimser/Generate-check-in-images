@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
-import { domToBlob } from 'modern-screenshot'
 import { MomentCard } from './MomentCard'
 import { avatars, DEFAULT_NICKNAME, fileStamp, pickLikes, posters, texts } from './data'
 
@@ -10,16 +9,16 @@ const PROFILE_KEY = 'checkin-profile'
 const avatarUrls = avatars.map((item) => item.url)
 
 export function App() {
+  const wide = useWide()
+  const [profile] = useState(readProfile)
   const [textIndex, setTextIndex] = useState(() => randomIndex(texts.length))
   const [posterIndex, setPosterIndex] = useState(() => randomIndex(posters.length))
-  const [nickname, setNickname] = useState(() => readProfile().nickname)
-  const [avatarUrl, setAvatarUrl] = useState(() => readProfile().avatarUrl)
-  const [customAvatar, setCustomAvatar] = useState<string | null>(() => readProfile().customAvatar)
-  const [likes, setLikes] = useState(() => {
-    const profile = readProfile()
-    const publisher = profile.customAvatar ?? profile.avatarUrl
-    return pickLikes(avatarUrls.filter((url) => url !== publisher))
-  })
+  const [nickname, setNickname] = useState(profile.nickname)
+  const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl)
+  const [customAvatar, setCustomAvatar] = useState<string | null>(profile.customAvatar)
+  const [likes, setLikes] = useState(() =>
+    pickLikes(avatarUrls.filter((url) => url !== (profile.customAvatar ?? profile.avatarUrl))),
+  )
   const [now, setNow] = useState(() => new Date())
   const [exporting, setExporting] = useState(false)
   const [error, setError] = useState('')
@@ -44,10 +43,19 @@ export function App() {
     })
   }, [nickname, avatarUrl, customAvatar])
 
+  const filmReady = useRef(false)
   useEffect(() => {
     const selected = filmRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]')
-    selected?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
+    selected?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: filmReady.current ? 'smooth' : 'auto' })
+    filmReady.current = true
   }, [posterIndex])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void import('modern-screenshot')
+    }, 2500)
+    return () => window.clearTimeout(timer)
+  }, [])
 
   function likePool() {
     return avatarUrls.filter((url) => url !== publisherAvatar)
@@ -109,6 +117,7 @@ export function App() {
       const node = host.querySelector('.moment')
       if (!(node instanceof HTMLElement)) throw new Error('缺少详情卡片')
       await waitForImages(node)
+      const { domToBlob } = await import('modern-screenshot')
       const blob = await domToBlob(node, {
         scale: 3,
         backgroundColor: '#ffffff',
@@ -162,6 +171,7 @@ export function App() {
 
   return (
     <div className="app">
+      {wide ? null : (
       <section className="top" aria-label="选择素材">
         {identity}
         <div className="film" ref={filmRef} role="listbox" aria-label="海报">
@@ -176,7 +186,13 @@ export function App() {
               aria-label={`海报 ${index + 1}`}
               onClick={() => setPosterIndex(index)}
             >
-              <img src={item.url} alt="" />
+              <img
+                src={item.thumb}
+                alt=""
+                decoding="async"
+                loading={index === posterIndex ? 'eager' : 'lazy'}
+                fetchPriority={index === posterIndex ? 'auto' : 'low'}
+              />
             </button>
           ))}
         </div>
@@ -192,7 +208,9 @@ export function App() {
           </button>
         </div>
       </section>
+      )}
 
+      {wide ? (
       <aside className="panel">
         <div className="panel-body">
           <h2>发布者</h2>
@@ -216,11 +234,13 @@ export function App() {
         </div>
         <Dock exporting={exporting} error={error} onShuffle={shuffleLikes} onExport={exportImage} />
       </aside>
+      ) : null}
 
       <main className="stage">
         <ScaledPreview>{card}</ScaledPreview>
       </main>
 
+      {wide ? (
       <aside className="library">
         <h2>海报</h2>
         <div className="poster-grid" role="listbox" aria-label="海报">
@@ -235,15 +255,18 @@ export function App() {
               aria-label={`海报 ${index + 1}`}
               onClick={() => setPosterIndex(index)}
             >
-              <img src={item.url} alt="" />
+              <img src={item.thumb} alt="" decoding="async" loading="lazy" />
             </button>
           ))}
         </div>
       </aside>
+      ) : null}
 
+      {wide ? null : (
       <div className="phone-dock">
         <Dock exporting={exporting} error={error} onShuffle={shuffleLikes} onExport={exportImage} />
       </div>
+      )}
       {saveUrl ? <SaveSheet url={saveUrl} onClose={closeSaveSheet} /> : null}
     </div>
   )
@@ -289,7 +312,7 @@ function IdentityEditor({
             aria-label={`头像 ${index + 1}`}
             onClick={() => onChoose(url)}
           >
-            <img src={url} alt="" />
+            <img src={url} alt="" decoding="async" />
           </button>
         ))}
         <label className={custom ? 'upload is-on' : 'upload'}>
@@ -422,6 +445,20 @@ function SaveSheet({ url, onClose }: { url: string; onClose: () => void }) {
   )
 }
 
+function useWide() {
+  const query = '(min-width: 800px)'
+  const [wide, setWide] = useState(() => window.matchMedia(query).matches)
+
+  useEffect(() => {
+    const media = window.matchMedia(query)
+    const update = () => setWide(media.matches)
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
+
+  return wide
+}
+
 function randomIndex(length: number) {
   if (length <= 1) return 0
   return Math.floor(Math.random() * length)
@@ -460,7 +497,7 @@ function writeProfile(profile: { nickname: string; avatarId: string; custom?: st
 
 async function fileToAvatar(file: File) {
   const bitmap = await createImageBitmap(file)
-  const size = 256
+  const size = 128
   const canvas = document.createElement('canvas')
   canvas.width = size
   canvas.height = size

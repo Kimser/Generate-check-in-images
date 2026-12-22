@@ -385,8 +385,10 @@ button:focus-visible {
   display: block;
   width: 94px;
   height: auto;
+  aspect-ratio: 750 / 1334;
   margin-top: 8px;
   border-radius: 2px;
+  background: #f3f3f3;
 }
 
 .moment-source {
